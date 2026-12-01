@@ -1,24 +1,72 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Настолки{% endblock %}</title>
+    <title>{% block title %}Board Game Finder{% endblock %}</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='style.css') }}" rel="stylesheet">
+    <script>
+        (function () {
+            const saved = localStorage.getItem('theme');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.setAttribute('data-bs-theme', saved || (prefersDark ? 'dark' : 'light'));
+        })();
+    </script>
 </head>
 <body>
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+<nav class="navbar navbar-expand-lg navbar-dark mb-4 sticky-top">
     <div class="container">
-        <a class="navbar-brand" href="{{ url_for('index') }}">🎲 Настолки</a>
-        <div class="ms-auto">
+        <a class="navbar-brand fw-bold d-flex align-items-center" href="{{ url_for('index') }}">
+    <svg class="brand-emblem" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+            <linearGradient id="shieldGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%"   stop-color="#a67c52"/>
+                <stop offset="100%" stop-color="#6b4423"/>
+            </linearGradient>
+            <linearGradient id="brassGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%"   stop-color="#f0d670"/>
+                <stop offset="50%"  stop-color="#c9a227"/>
+                <stop offset="100%" stop-color="#a07e0f"/>
+            </linearGradient>
+        </defs>
+        <!-- Щит -->
+        <path d="M20 2 L35 8 L35 22 C35 30 28 37 20 39 C12 37 5 30 5 22 L5 8 Z"
+              fill="url(#shieldGrad)" stroke="url(#brassGrad)" stroke-width="2"/>
+        <!-- Внутреннее поле щита -->
+        <path d="M20 6 L31 10.5 L31 22 C31 28 26.5 33 20 35 C13.5 33 9 28 9 22 L9 10.5 Z"
+              fill="#3a2410"/>
+        <!-- Кубик -->
+        <rect x="13" y="13" width="14" height="14" rx="2"
+              fill="#fbf5e6" stroke="url(#brassGrad)" stroke-width="1.2"/>
+        <!-- Точки на кубике (грань «5») -->
+        <circle cx="17" cy="17" r="1.3" fill="#6b4423"/>
+        <circle cx="23" cy="17" r="1.3" fill="#6b4423"/>
+        <circle cx="20" cy="20" r="1.3" fill="#6b4423"/>
+        <circle cx="17" cy="23" r="1.3" fill="#6b4423"/>
+        <circle cx="23" cy="23" r="1.3" fill="#6b4423"/>
+    </svg>
+    <span>Board Game Finder</span>
+</a>
+        <div class="ms-auto d-flex align-items-center gap-2">
+            <button id="theme-toggle" class="btn btn-outline-light" title="Переключить тему" type="button">
+                <span id="theme-icon">🌙</span>
+            </button>
             {% if current_user.is_authenticated %}
-                <span class="text-light me-3">{{ current_user.username }}</span>
+                <a href="{{ url_for('profile') }}" class="btn btn-sm btn-outline-light">
+                    👤 {{ current_user.username }}
+                </a>
                 {% if current_user.is_admin %}
-                    <a href="{{ url_for('add_game') }}" class="btn btn-sm btn-outline-light me-2">+ Игра</a>
+                    <a href="{{ url_for('add_game') }}" class="btn btn-sm btn-outline-light">+ Игра</a>
                 {% endif %}
                 <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-light">Выйти</a>
             {% else %}
-                <a href="{{ url_for('login') }}" class="btn btn-sm btn-outline-light me-2">Вход</a>
+                <a href="{{ url_for('login') }}" class="btn btn-sm btn-outline-light">Вход</a>
                 <a href="{{ url_for('register') }}" class="btn btn-sm btn-outline-light">Регистрация</a>
             {% endif %}
         </div>
@@ -33,5 +81,26 @@
     {% endwith %}
     {% block content %}{% endblock %}
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    (function () {
+        const html = document.documentElement;
+        const toggle = document.getElementById('theme-toggle');
+        const icon = document.getElementById('theme-icon');
+
+        function syncIcon() {
+            icon.textContent = html.getAttribute('data-bs-theme') === 'dark' ? '☀️' : '🌙';
+        }
+        syncIcon();
+
+        toggle.addEventListener('click', function () {
+            const next = html.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-bs-theme', next);
+            localStorage.setItem('theme', next);
+            syncIcon();
+        });
+    })();
+</script>
 </body>
 </html>

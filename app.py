@@ -9,6 +9,7 @@ from flask_login import (
 )
 
 from models import db, User, Game, Review, ReviewHelpful, Favorite, StoreLink
+from sqlalchemy.orm import selectinload
 
 load_dotenv()
 
@@ -66,7 +67,34 @@ def index():
     if genre:
         query = query.filter(Game.genre == genre)
 
-    games = query.order_by(Game.title).all()
+    # Один запрос на игры + один на все отзывы + один на всё избранное
+    games = query.options(
+        selectinload(Game.reviews),
+        selectinload(Game.favorites),
+    ).all()
+
+    # --- Сортировка ---
+    sort = request.args.get("sort", "title")
+
+    def avg_rating(g):
+        if not g.reviews:
+            return 0
+        return sum(r.rating for r in g.reviews) / len(g.reviews)
+
+    def popularity(g):
+        return len(g.favorites) + len(g.reviews)
+
+    if sort == "rating":
+        games.sort(key=lambda g: (-avg_rating(g), g.title))
+    elif sort == "popularity":
+        games.sort(key=lambda g: (-popularity(g), g.title))
+    elif sort == "newest":
+        games.sort(key=lambda g: (-(g.year or 0), g.title))
+    elif sort == "oldest":
+        games.sort(key=lambda g: (g.year or 9999, g.title))
+    else:  # title
+        games.sort(key=lambda g: g.title)
+
     genres = [
         g[0]
         for g in db.session.query(Game.genre)
@@ -83,7 +111,11 @@ def index():
         }
 
     return render_template(
-        "index.html", games=games, genres=genres, favorite_ids=favorite_ids
+        "index.html",
+        games=games,
+        genres=genres,
+        favorite_ids=favorite_ids,
+        sort=sort,
     )
 
 # ---------- Страница игры ----------
@@ -394,10 +426,10 @@ def toggle_favorite(game_id: int):
 
     if existing:
         db.session.delete(existing)
-        flash("Игра удалена из избранного.", "info")
+        flash("Игра удалена из избранного.", "favorite-remove")
     else:
         db.session.add(Favorite(user_id=current_user.id, game_id=game.id))
-        flash("Игра добавлена в избранное.", "success")
+        flash("Игра добавлена в избранное.", "favorite-add")
 
     db.session.commit()
 
@@ -448,6 +480,35 @@ def seed():
             description="Спасите мир от эпидемий вместе с командой.",
         ),
     ]
+    db.session.add_all(games)
+    db.session.commit()
+    print(f"Добавлено игр: {len(games)}")
+
+
+@app.cli.command("add-table-games")
+def add_table_games():
+    """Заполнить базу тестовыми играми: flask add-table-games"""
+    games = list()
+    with open('games_table.txt', 'r', encoding='utf8') as file:
+        for line in file.readlines():
+            temp = line.strip('|').strip().split(' | ')
+            if len(temp[5].split('–')) == 2:
+                max_duration = int(temp[5].split('–')[1])
+            else:
+                max_duration = int(temp[5].split('–')[0])
+            if len(temp[3].split('–')) == 2:
+                max_players = int(temp[3].split('–')[1])
+            else:
+                max_players = int(temp[3].split('–')[0])
+            games.append(
+            Game(
+                title=temp[0], min_players=int(temp[3].split('–')[0]), max_players=max_players,
+                min_age=int(temp[4].rstrip('+')),
+                min_duration=int(temp[5].split('–')[0]), max_duration=max_duration,
+                genre=temp[1].split(',')[0], year=int(temp[6]),
+                publisher=temp[7].rstrip(' |'),
+                description=temp[2])
+            )
     db.session.add_all(games)
     db.session.commit()
     print(f"Добавлено игр: {len(games)}")

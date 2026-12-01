@@ -1,8 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-<h1 class="mb-4">Каталог настольных игр</h1>
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="mb-0">Каталог настольных игр</h1>
+    <span class="text-muted small">Найдено: {{ games|length }}</span>
+</div>
 
-<form method="get" class="row g-2 mb-4 p-3 bg-light rounded">
+<form method="get" class="row g-2 mb-4 p-3 bg-body-tertiary form-panel">
     <div class="col-md-2">
         <label class="form-label">Игроков</label>
         <input type="number" name="players" min="1" class="form-control"
@@ -18,7 +21,7 @@
         <input type="number" name="age" min="1" class="form-control"
                value="{{ request.args.get('age', '') }}">
     </div>
-    <div class="col-md-3">
+    <div class="col-md-2">
         <label class="form-label">Жанр</label>
         <select name="genre" class="form-select">
             <option value="">Любой</option>
@@ -27,9 +30,19 @@
             {% endfor %}
         </select>
     </div>
-    <div class="col-md-3 d-flex align-items-end gap-2">
-        <button class="btn btn-primary">Применить</button>
-        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">Сброс</a>
+    <div class="col-md-2">
+        <label class="form-label">Сортировка</label>
+        <select name="sort" class="form-select" onchange="this.form.submit()">
+            <option value="title"      {% if sort == 'title'      %}selected{% endif %}>По названию</option>
+            <option value="rating"     {% if sort == 'rating'     %}selected{% endif %}>По рейтингу</option>
+            <option value="popularity" {% if sort == 'popularity' %}selected{% endif %}>По популярности</option>
+            <option value="newest"     {% if sort == 'newest'     %}selected{% endif %}>Сначала новые</option>
+            <option value="oldest"     {% if sort == 'oldest'     %}selected{% endif %}>Сначала старые</option>
+        </select>
+    </div>
+    <div class="col-md-2 d-flex align-items-end gap-2">
+        <button class="btn btn-primary flex-grow-1">Применить</button>
+        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary" title="Сбросить">×</a>
     </div>
 </form>
 
@@ -43,15 +56,32 @@
                              alt="{{ game.title }}" style="height: 200px; object-fit: cover;">
                     {% endif %}
                     <div class="card-body d-flex flex-column">
-                        <h5 class="card-title">{{ game.title }}</h5>
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+    <h5 class="card-title mb-0">{{ game.title }}</h5>
+    {% if current_user.is_authenticated %}
+        <form method="post" action="{{ url_for('toggle_favorite', game_id=game.id) }}"
+              class="ms-2">
+            <button class="btn btn-sm p-0 border-0 bg-transparent"
+                    title="Избранное" style="font-size: 1.2rem; line-height: 1;">
+                {% if game.id in favorite_ids %}❤️{% else %}🤍{% endif %}
+            </button>
+        </form>
+    {% endif %}
+</div>
                         <p class="card-text text-muted small">
                             {{ game.min_players }}–{{ game.max_players }} игроков ·
                             {{ game.min_duration }}–{{ game.max_duration }} мин ·
                             {{ game.min_age }}+
                         </p>
-                        {% if game.avg_rating %}
-                            <p class="mb-2">⭐ {{ game.avg_rating }} ({{ game.reviews|length }})</p>
-                        {% endif %}
+                        <div class="d-flex gap-3 small text-muted mb-2">
+                            {% if game.avg_rating %}
+                                <span>⭐ {{ game.avg_rating }}</span>
+                            {% else %}
+                                <span>⭐ —</span>
+                            {% endif %}
+                                <span>💬 {{ game.reviews|length }}</span>
+                                <span>❤️ {{ game.favorites|length }}</span>
+                            </div>
                         <a href="{{ url_for('game_detail', game_id=game.id) }}"
                            class="btn btn-primary btn-sm mt-auto">Подробнее</a>
                     </div>
@@ -60,6 +90,9 @@
         {% endfor %}
     </div>
 {% else %}
-    <div class="alert alert-info">По вашим фильтрам игр не найдено. Попробуйте изменить параметры.</div>
+    <div class="empty-state">
+        <p class="lead">Ничего не найдено</p>
+        <p>По вашим фильтрам игр не нашлось. Попробуйте изменить параметры.</p>
+    </div>
 {% endif %}
 {% endblock %}
